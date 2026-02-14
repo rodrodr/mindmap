@@ -2417,14 +2417,14 @@ function updateGraph(animate) {
   } else {
     // For geometric layouts, allow free drag (detach from layout position)
     allNodes.call(d3.drag()
-      .on('start', (event, d) => { d._dragging = true; })
-      .on('drag', (event, d) => {
+      .on('start', function(event, d) { d._dragging = true; })
+      .on('drag', function(event, d) {
         d.x = event.x; d.y = event.y;
-        d3.select(event.sourceEvent.target.closest('.node')).attr('transform', `translate(${d.x},${d.y})`);
-        // Update connected links live
+        d3.select(this).attr('transform', `translate(${d.x},${d.y})`);
+        // Update all connected links live
         allLinks.attr('d', d2 => geometricLinkPath(d2, currentLayout));
       })
-      .on('end', (event, d) => { d._dragging = false; })
+      .on('end', function(event, d) { d._dragging = false; })
     );
   }
 
@@ -2507,18 +2507,26 @@ function updateGraph(animate) {
     simulation.on('end', () => { if (_fitTimeout) { clearTimeout(_fitTimeout); _fitTimeout = null; } fitToView(); });
     _fitTimeout = setTimeout(() => { _fitTimeout = null; fitToView(); }, 2000);
   } else {
-    // Geometric layouts (tree-v, tree-h, radial)
+    // Geometric layouts (tree-v, tree-h, tree-bu, tree-rl, tree-lcr, radial)
     if (simulation) { simulation.stop(); simulation = null; }
     isFirstRender = false;
 
     computeGeometricLayout(currentRoot, width, height, currentLayout);
 
+    // Set initial position on newly entering nodes so transitions have a valid start
+    nodeEnter.attr('transform', d => {
+      const px = d.x != null ? d.x : width / 2;
+      const py = d.y != null ? d.y : height / 2;
+      return `translate(${px},${py})`;
+    });
+
     // Animate nodes to their computed positions
     const dur = animate ? 600 : 0;
     allNodes.transition().duration(dur)
-      .attr('transform', d => `translate(${d.x || 0},${d.y || 0})`);
+      .attr('transform', d => `translate(${d.x != null ? d.x : 0},${d.y != null ? d.y : 0})`);
 
-    // Animate links
+    // Set initial link paths then animate
+    linkEnter.attr('d', d => geometricLinkPath(d, currentLayout));
     allLinks.transition().duration(dur)
       .attr('d', d => geometricLinkPath(d, currentLayout));
 
