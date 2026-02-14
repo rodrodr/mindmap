@@ -2300,7 +2300,9 @@ function updateGraph(animate) {
     .attr('stroke', d => getLinkColor(d.target.depth))
     .attr('stroke-width', d => Math.max(1.2, Math.min(4, nodeRadius(d.source) * 0.08)))
     .style('opacity', 0);
-  linkEnter.transition().duration(animate ? 500 : 0).style('opacity', 1);
+  if (currentLayout === 'force') {
+    linkEnter.transition().duration(animate ? 500 : 0).style('opacity', 1);
+  }
   const allLinks = linkEnter.merge(linkSel);
 
   // NODES
@@ -2379,7 +2381,10 @@ function updateGraph(animate) {
       }
     });
 
-  nodeEnter.transition().duration(animate ? 500 : 0).style('opacity', 1);
+  // For force layout, fade in immediately; for geometric, defer to layout section
+  if (currentLayout === 'force') {
+    nodeEnter.transition().duration(animate ? 500 : 0).style('opacity', 1);
+  }
 
   const allNodes = nodeEnter.merge(nodeSel);
 
@@ -2513,21 +2518,21 @@ function updateGraph(animate) {
 
     computeGeometricLayout(currentRoot, width, height, currentLayout);
 
-    // Set initial position on newly entering nodes so transitions have a valid start
-    nodeEnter.attr('transform', d => {
-      const px = d.x != null ? d.x : width / 2;
-      const py = d.y != null ? d.y : height / 2;
-      return `translate(${px},${py})`;
-    });
-
-    // Animate nodes to their computed positions
     const dur = animate ? 600 : 0;
-    allNodes.transition().duration(dur)
+
+    // Place entering nodes at computed position and make visible immediately
+    nodeEnter
+      .attr('transform', d => `translate(${d.x != null ? d.x : width / 2},${d.y != null ? d.y : height / 2})`)
+      .style('opacity', 1);
+
+    // Animate all nodes (existing ones move, entering ones are already placed)
+    nodeSel.transition('geo-pos').duration(dur)
       .attr('transform', d => `translate(${d.x != null ? d.x : 0},${d.y != null ? d.y : 0})`);
 
-    // Set initial link paths then animate
-    linkEnter.attr('d', d => geometricLinkPath(d, currentLayout));
-    allLinks.transition().duration(dur)
+    // Set entering links at correct path immediately
+    linkEnter.attr('d', d => geometricLinkPath(d, currentLayout)).style('opacity', 1);
+    // Animate existing links to new positions
+    linkSel.transition('geo-pos').duration(dur)
       .attr('d', d => geometricLinkPath(d, currentLayout));
 
     // Fit to view after transition
